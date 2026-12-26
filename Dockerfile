@@ -10,4 +10,5 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "chainlit run main.py --host 0.0.0.0 --port $PORT"]
+# Build the vector store on first start if it is not present.
+CMD ["sh", "-c", "[ -d chroma_db ] || python rag/ingest.py; exec chainlit run main.py --host 0.0.0.0 --port ${PORT:-8000}"]

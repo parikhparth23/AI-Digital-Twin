@@ -1,9 +1,12 @@
 import json
+from pathlib import Path
 
 from rule_based import evaluate_rules
 from judge import judge
 
-with open("evaluation/predictions.json", "r") as f:
+BASE_DIR = Path(__file__).resolve().parent
+
+with open(BASE_DIR / "predictions.json", "r") as f:
     predictions = json.load(f)
 
 results = []
@@ -29,10 +32,10 @@ for sample in predictions:
         "question": sample["question"],
         "answer": sample["answer"],
         "rule_scores": rule_scores,
-        "llm_scores": llm_scores
+        "scores": llm_scores
     })
 
-with open("evaluation/results.json", "w") as f:
+with open(BASE_DIR / "results.json", "w") as f:
     json.dump(results, f, indent=4)
 
 print("Evaluation Finished")
