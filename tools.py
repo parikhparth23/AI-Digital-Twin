@@ -5,10 +5,16 @@ import requests
 from rich.console import Console
 from rag.retrieval import retrieve_resume
 
+try:
+    import chainlit as cl
+except Exception:  # chainlit is optional for evaluation scripts
+    cl = None
+
 # Load environment variables before reading them
 load_dotenv(override=True)
 telegram_token = os.getenv("TELEGRAM_TOKEN")
 telegram_chat_id = os.getenv("TELEGRAM_CHAT_ID")
+
 
 def show(text):
     try:
@@ -16,10 +22,41 @@ def show(text):
     except Exception:
         print(text)
 
-checklist = []
-completed = []
+
+# Fallback state for runs without a Chainlit session (for example evaluation).
+_FALLBACK_STATE = {"checklist": [], "completed": []}
+
+
+def _state():
+    """Return the checklist state for the current chat session."""
+    if cl is None:
+        return _FALLBACK_STATE
+
+    try:
+        state = cl.user_session.get("checklist_state")
+        if state is None:
+            state = {"checklist": [], "completed": []}
+            cl.user_session.set("checklist_state", state)
+        return state
+    except Exception:
+        return _FALLBACK_STATE
+
+
+def reset_checklist():
+    state = _state()
+    state["checklist"] = []
+    state["completed"] = []
+    try:
+        cl.user_session.set("checklist_state", state)
+    except Exception:
+        pass
+
 
 def get_checklist_report() -> str:
+    state = _state()
+    checklist = state["checklist"]
+    completed = state["completed"]
+
     result = ""
     for index, item in enumerate(checklist):
         if completed[index]:
@@ -29,18 +66,26 @@ def get_checklist_report() -> str:
     show(result)
     return result
 
+
 def create_checklist(descriptions: list[str]) -> str:
-    checklist.extend(descriptions)
-    completed.extend([False] * len(descriptions))
+    state = _state()
+    state["checklist"].extend(descriptions)
+    state["completed"].extend([False] * len(descriptions))
     return get_checklist_report()
 
+
 def mark_complete(index: int, completion_notes: str) -> str:
+    state = _state()
+    checklist = state["checklist"]
+    completed = state["completed"]
+
     if 1 <= index <= len(checklist):
         completed[index - 1] = True
     else:
         return "No checklist at this index."
     Console().print(completion_notes)
     return get_checklist_report()
+
 
 def send_telegram_message(chat_id: str, message: str):
     if not telegram_token:
@@ -138,7 +183,7 @@ record_unknown_question_json = {
 
 search_resume_json = {
     "name": "search_resume",
-    "description": "Search Parth's resume and professional documents for    relevant "
+    "description": "Search Parth's resume and professional documents for relevant "
         "information. Use this whenever you need information about "
         "experience, projects, skills, education, work history, "
         "technologies, achievements, certifications, or any professional details.",
@@ -146,7 +191,7 @@ search_resume_json = {
         "type": "object",
         "properties": {
             "query": {"type": "string", "description": "A natural language search query describing the information "
-                    "to retrieve from the resume."
+                    "to retrieve from the resume. "
                     "Semantic search query. Example: 'backend experience at Reddit', 'AI projects', 'work authorization', 'programming languages', 'education'."
             },
         },
@@ -173,13 +218,22 @@ tool_map = {
     "mark_complete": mark_complete,
 }
 
+
 def handle_tool_calls(tool_call_list):
     results = []
     for tool_call in tool_call_list:
         tool_name = tool_call.function.name
-        arguments = json.loads(tool_call.function.arguments)
         print(f"Tool called: {tool_name}", flush=True)
         tool = tool_map.get(tool_name)
-        result = tool(**arguments) if tool else {"status": "Unknown tool: " + tool_name}
+
+        if tool is None:
+            result = {"status": "Unknown tool: " + tool_name}
+        else:
+            try:
+                arguments = json.loads(tool_call.function.arguments or "{}")
+                result = tool(**arguments)
+            except Exception as e:
+                result = {"status": "Tool error: " + str(e)}
+
         results.append({"role": "tool", "content": json.dumps(result), "tool_call_id": tool_call.id})
     return results

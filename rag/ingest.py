@@ -1,11 +1,16 @@
+import sys
 from pathlib import Path
 
 from pypdf import PdfReader
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Allow running as `python rag/ingest.py` from the repo root.
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
 from rag.vectorstore import client, model, COLLECTION_NAME
 
-
-BASE_DIR = Path(__file__).resolve().parent.parent
 
 PDF_PATH = BASE_DIR / "resources" / "resume.pdf"
 SUMMARY_PATH = BASE_DIR / "resources" / "summary.txt"

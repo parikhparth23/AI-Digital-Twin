@@ -1,8 +1,12 @@
+from pathlib import Path
+
 import chromadb
 from sentence_transformers import SentenceTransformer
 
 
-DB_PATH = "chroma_db"
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+DB_PATH = str(BASE_DIR / "chroma_db")
 COLLECTION_NAME = "resume"
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"
 

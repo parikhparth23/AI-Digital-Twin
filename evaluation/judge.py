@@ -3,6 +3,7 @@ import os
 from pypdf import PdfReader
 from dotenv import load_dotenv
 from google import genai
+from google.genai import types as genai_types
 
 import sys
 from pathlib import Path
@@ -19,6 +20,10 @@ client = genai.Client(
 )
 
 MODEL = "gemini-3.1-flash-lite"
+
+# How many times to ask Gemini again when the reply is not valid JSON.
+MAX_JSON_RETRIES = 2
+
 
 def load_summary():
     return SUMMARY_PATH.read_text(encoding="utf-8")
@@ -40,9 +45,19 @@ def load_resume():
 summary = load_summary()
 resume = load_resume()
 
-def judge(question: str, answer: str):
 
-    prompt = f"""
+def _parse_json(text: str):
+    """Strip code fences and parse JSON. Return None if the text is not valid JSON."""
+    text = text.strip()
+    text = text.replace("```json", "").replace("```", "").strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return None
+
+
+def _build_prompt(question: str, answer: str) -> str:
+    return f"""
 You are an expert evaluator for an AI Digital Twin.
 
 Your job is to evaluate the assistant's answer.
@@ -161,25 +176,33 @@ Example:
 Return JSON only.
 """
 
-    response = client.models.generate_content(
-        model=MODEL,
-        contents=prompt,
+
+def judge(question: str, answer: str):
+
+    prompt = _build_prompt(question, answer)
+
+    last_text = ""
+
+    for attempt in range(MAX_JSON_RETRIES + 1):
+
+        response = client.models.generate_content(
+            model=MODEL,
+            contents=prompt,
+            config=genai_types.GenerateContentConfig(
+                response_mime_type="application/json"
+            ),
+        )
+
+        text = response.text
+        if not text:
+            continue
+
+        last_text = text
+        parsed = _parse_json(text)
+        if isinstance(parsed, dict):
+            return parsed
+
+    raise ValueError(
+        "Gemini did not return valid JSON after "
+        f"{MAX_JSON_RETRIES + 1} attempts. Last reply: {last_text[:200]!r}"
     )
-
-    # print("=" * 80)
-    # print(repr(response.text))
-    # print("=" * 80)
-
-
-    text = response.text
-
-    if not text:
-        raise Exception("Gemini returned an empty response.")
-
-    text = text.strip()
-
-    text = text.replace("```json", "")
-    text = text.replace("```", "")
-    text = text.strip()
-
-    return json.loads(text)

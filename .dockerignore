@@ -1,0 +1,8 @@
+.env
+.venv
+.files
+__pycache__/
+*.pyc
+chroma_db/
+.git/
+.gitignore

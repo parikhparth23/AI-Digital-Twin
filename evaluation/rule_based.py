@@ -1,10 +1,32 @@
-import sys
 from pathlib import Path
-sys.path.append(str(Path(__file__).resolve().parent.parent))
-from context import resume, summary
+
+from pypdf import PdfReader
 
 
-GROUND_TRUTH = (resume + "\n" + summary).lower()
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+SUMMARY_PATH = BASE_DIR / "resources" / "summary.txt"
+RESUME_PATH = BASE_DIR / "resources" / "resume.pdf"
+
+
+def _load_summary():
+    return SUMMARY_PATH.read_text(encoding="utf-8")
+
+
+def _load_resume():
+    reader = PdfReader(RESUME_PATH)
+
+    text = ""
+
+    for page in reader.pages:
+        page_text = page.extract_text()
+        if page_text:
+            text += page_text + "\n"
+
+    return text
+
+
+GROUND_TRUTH = (_load_resume() + "\n" + _load_summary()).lower()
 
 
 def evaluate_rules(question: str, answer: str):

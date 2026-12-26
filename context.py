@@ -1,37 +1,4 @@
-from pypdf import PdfReader
-from pathlib import Path
 import chainlit as cl
-
-
-BASE_DIR = Path(__file__).parent
-
-
-# pdf = BASE_DIR / "resources" / "resume.pdf"
-
-# # reset to avoid repeated concatenation on multiple calls
-# resume = ""
-
-# if pdf.exists():
-
-#     reader = PdfReader(pdf)
-
-#     for page in reader.pages:
-
-#         text = page.extract_text()
-
-#         if text:
-#             resume += text + "\n"
-
-
-# summary = ""
-
-# summary_file = BASE_DIR / "resources" / "summary.txt"
-
-# if summary_file.exists():
-
-#     summary = summary_file.read_text(
-#         encoding="utf-8"
-#     )
 
 
 SYSTEM = f"""
